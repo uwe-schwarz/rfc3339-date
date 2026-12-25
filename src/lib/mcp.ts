@@ -1,3 +1,4 @@
+import { INPUT_ENCODINGS, OUTPUT_ENCODINGS, VALIDATION_MODES, VALIDATION_PROFILES } from "../types.ts";
 import packageJson from "../../package.json" with { type: "json" };
 import { parseInputToInstant, toOutput } from "./convert.ts";
 import { formatRfc3339Utc } from "./date.ts";
@@ -10,33 +11,6 @@ const JSON_RPC_VERSION = "2.0";
 const MCP_ENDPOINT = "/mcp";
 const SERVER_CARD_URI = "mcp://server-card.json";
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2025-06-18", "2025-11-25"] as const;
-const OUTPUT_ENCODINGS = [
-  "rfc3339",
-  "iso8601",
-  "unix",
-  "unixms",
-  "ntp",
-  "httpdate",
-  "emaildate",
-  "gps",
-  "tai",
-  "jd",
-  "mjd",
-  "excel1900",
-  "excel1904",
-  "weekdate",
-  "ordinal",
-  "doy",
-] as const;
-const INPUT_ENCODINGS = ["auto", ...OUTPUT_ENCODINGS] as const;
-const VALIDATION_PROFILES = [
-  "rfc3339",
-  "iso8601",
-  "iso8601:strict",
-  "iso8601:extended",
-  "iso8601:basic",
-] as const;
-const VALIDATION_MODES = ["strict", "lenient"] as const;
 
 type ToolArgs = Record<string, unknown>;
 type ToolResult = { content: Array<{ type: "text"; text: string }>; structuredContent?: unknown; isError?: true };

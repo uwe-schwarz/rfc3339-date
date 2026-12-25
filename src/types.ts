@@ -1,29 +1,34 @@
-export type Encoding =
-  | "auto"
-  | "rfc3339"
-  | "iso8601"
-  | "unix"
-  | "unixms"
-  | "ntp"
-  | "httpdate"
-  | "emaildate"
-  | "gps"
-  | "tai"
-  | "jd"
-  | "mjd"
-  | "excel1900"
-  | "excel1904"
-  | "weekdate"
-  | "ordinal"
-  | "doy";
+export const OUTPUT_ENCODINGS = [
+  "rfc3339",
+  "iso8601",
+  "unix",
+  "unixms",
+  "ntp",
+  "httpdate",
+  "emaildate",
+  "gps",
+  "tai",
+  "jd",
+  "mjd",
+  "excel1900",
+  "excel1904",
+  "weekdate",
+  "ordinal",
+  "doy",
+] as const;
+export const INPUT_ENCODINGS = ["auto", ...OUTPUT_ENCODINGS] as const;
+export const VALIDATION_PROFILES = [
+  "rfc3339",
+  "iso8601",
+  "iso8601:strict",
+  "iso8601:extended",
+  "iso8601:basic",
+] as const;
+export const VALIDATION_MODES = ["strict", "lenient"] as const;
 
-export type ValidationProfile =
-  | "rfc3339"
-  | "iso8601"
-  | "iso8601:strict"
-  | "iso8601:extended"
-  | "iso8601:basic";
-export type ValidationMode = "strict" | "lenient";
+export type Encoding = (typeof INPUT_ENCODINGS)[number];
+export type ValidationProfile = (typeof VALIDATION_PROFILES)[number];
+export type ValidationMode = (typeof VALIDATION_MODES)[number];
 
 export type Diagnostic = {
   code: string;

@@ -1,4 +1,4 @@
-import type { Encoding, Instant } from "../types.ts";
+import { OUTPUT_ENCODINGS, type Encoding, type Instant } from "../types.ts";
 import {
   DAY_MS,
   EXCEL_1900_BASE_MS,
@@ -157,7 +157,7 @@ export function parseInputToInstant(value: string, encoding: Encoding, leapdata 
     };
   if (encoding !== "auto") {
     const parsed = parseAs(value, encoding);
-    if (!parsed.ok)
+    if (!parsed?.ok)
       return { error: "invalid_input", message: `Failed to parse value as '${encoding}'.` };
     return {
       instant: parsed.instant,
@@ -166,25 +166,7 @@ export function parseInputToInstant(value: string, encoding: Encoding, leapdata 
     };
   }
 
-  const all: Exclude<Encoding, "auto">[] = [
-    "rfc3339",
-    "iso8601",
-    "unix",
-    "unixms",
-    "ntp",
-    "httpdate",
-    "emaildate",
-    "gps",
-    "tai",
-    "jd",
-    "mjd",
-    "excel1900",
-    "excel1904",
-    "weekdate",
-    "ordinal",
-    "doy",
-  ];
-  const candidates = all.filter((enc) => parseAs(value, enc).ok);
+  const candidates = OUTPUT_ENCODINGS.filter((enc) => parseAs(value, enc).ok);
   if (candidates.length === 0)
     return { error: "invalid_input", message: "Could not infer input encoding from value." };
   if (candidates.length > 1)

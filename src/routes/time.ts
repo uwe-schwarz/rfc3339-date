@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import type { ValidationMode, ValidationProfile } from "../types.ts";
+import { VALIDATION_MODES, VALIDATION_PROFILES, type ValidationMode, type ValidationProfile } from "../types.ts";
 import { parseInputToInstant, toOutput } from "../lib/convert.ts";
 import { formatRfc3339Utc } from "../lib/date.ts";
 import { errorResponse, getPrecision, textOrJson } from "../lib/http.ts";
@@ -58,17 +58,9 @@ export function registerTimeRoutes(app: Hono<{ Bindings: Env }>) {
       return errorResponse(c, 400, "missing_value", "Query parameter `value` is required.");
     const profile = (c.req.query("profile") ?? "rfc3339") as ValidationProfile;
     const mode = (c.req.query("mode") ?? "strict") as ValidationMode;
-    const validProfiles: ValidationProfile[] = [
-      "rfc3339",
-      "iso8601",
-      "iso8601:strict",
-      "iso8601:extended",
-      "iso8601:basic",
-    ];
-    const validModes: ValidationMode[] = ["strict", "lenient"];
-    if (!validProfiles.includes(profile))
+    if (!VALIDATION_PROFILES.includes(profile))
       return errorResponse(c, 400, "invalid_profile", "Invalid profile.");
-    if (!validModes.includes(mode)) return errorResponse(c, 400, "invalid_mode", "Invalid mode.");
+    if (!VALIDATION_MODES.includes(mode)) return errorResponse(c, 400, "invalid_mode", "Invalid mode.");
     const result = validateValue(value, profile, mode);
     const text = result.valid
       ? "VALID"
@@ -90,13 +82,18 @@ export function registerTimeRoutes(app: Hono<{ Bindings: Env }>) {
         "Body must be JSON with non-empty `items` array.",
       );
     }
-    const results = body.items.map((item) =>
-      validateValue(
-        item.value,
-        item.profile ?? body.profile ?? "rfc3339",
-        item.mode ?? body.mode ?? "strict",
-      ),
-    );
+    const results = [];
+    for (const item of body.items) {
+      const profile = item?.profile ?? body.profile ?? "rfc3339";
+      const mode = item?.mode ?? body.mode ?? "strict";
+      if (typeof item?.value !== "string")
+        return errorResponse(c, 400, "invalid_body", "Each item must have a string `value`.");
+      if (!VALIDATION_PROFILES.includes(profile))
+        return errorResponse(c, 400, "invalid_profile", "Invalid profile.");
+      if (!VALIDATION_MODES.includes(mode))
+        return errorResponse(c, 400, "invalid_mode", "Invalid mode.");
+      results.push(validateValue(item.value, profile, mode));
+    }
     return c.json({ results }, 200, {
       "cache-control": "no-store",
       "X-Content-Type-Options": "nosniff",

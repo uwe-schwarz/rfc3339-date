@@ -4,11 +4,12 @@ import { deploy } from "../scripts/deploy.mjs";
 
 test("deployment updates tools locally, validates, then uploads", () => {
   const calls = [];
-  deploy({ env: {}, args: ["--", "--dry-run"], run: (...call) => calls.push(call) });
+  const env = { CLOUDFLARE_API_TOKEN: "test-token", PATH: "/bin" };
+  deploy({ env, args: ["--", "--dry-run"], run: (...call) => calls.push(call) });
   assert.deepEqual(calls, [
-    ["pnpm", ["update", "--latest"]],
-    ["pnpm", ["run", "checks"]],
-    ["pnpm", ["exec", "cf", "deploy", "--dry-run"]],
+    ["pnpm", ["update", "--latest"], { PATH: "/bin" }],
+    ["pnpm", ["run", "checks"], { PATH: "/bin" }],
+    ["pnpm", ["exec", "cf", "deploy", "--dry-run"], env],
   ]);
 });
 

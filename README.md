@@ -19,13 +19,15 @@ disabled so unknown URLs keep the existing 404 behavior.
 
 ## Run and verify
 
-Use Node.js 24 or newer and the pnpm version in `package.json`.
+Use Node.js 26 or newer (for native Temporal time zone transitions) and the pnpm version in `package.json`.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm run dev
 pnpm run checks
 ```
+
+The local Worker starts without loading Scalar credentials from dotenv files.
 
 Checks first compare the static OpenAPI downloads with the canonical contract,
 then run TypeScript checking, a small native Node behavioral suite and a local
@@ -51,8 +53,8 @@ Use `pnpm run deploy` explicitly: `pnpm deploy` is also a pnpm workspace command
 The script updates every dependency, Hono and the development tools alike, to its
 latest release, including major versions, respecting the one-day release-age
 policy, runs all checks, then calls `cf deploy`. Update or check failures prevent uploading. To exercise the same
-flow without publishing, use `pnpm run deploy -- --dry-run`. `cf` does not read
-`.env.local`: unless `CLOUDFLARE_API_TOKEN` is set, the script uses the private
+flow without publishing, use `pnpm run deploy -- --dry-run`. The script passes
+`CLOUDFLARE_API_TOKEN` only to the deploy command. If unset, it uses the private
 automation token in `~/private/vps/cloudflare/automation-api-token` (Workers
 Scripts edit access) and otherwise falls back to the `cf auth` login.
 

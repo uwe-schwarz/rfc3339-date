@@ -111,6 +111,58 @@ test("known API answers, invalid input and DST gaps/folds", async () => {
   }
 });
 
+test("batch validation distinguishes malformed items from invalid timestamps", async () => {
+  const post = (items: unknown[]) =>
+    request("/validate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mode: "lenient", items }),
+    });
+  const leap = { value: "2016-12-31T23:59:60Z" };
+  const response = await post([leap, { ...leap, mode: "strict" }]);
+  assert.equal(response.status, 200);
+  const { results } = (await response.json()) as any;
+  assert.equal(results[0].valid, true);
+  assert.equal(results[1].valid, false);
+  for (const item of [null, { value: 123 }, { ...leap, profile: "unknown" }, { ...leap, mode: {} }]) {
+    const invalid = await post([leap, item]);
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.headers.get("cache-control"), "no-store");
+    assert.ok(((await invalid.json()) as any).error);
+  }
+});
+
+test("unsupported encodings and unknown rounding zones return client errors", async () => {
+  for (const [path, status] of [
+    ["/convert?value=1700000000&in=seconds", 400],
+    ["/convert?value=1700000000&in=unix&out=seconds", 400],
+    ["/canonical?value=2026-01-01T00:00:00Z&out=seconds", 400],
+    ["/round?value=1700000000&in=unix&tz=Europe%2FUnknown", 404],
+    ["/round?value=1700000000&in=unix&out=seconds", 400],
+  ] as const) {
+    const response = await request(path);
+    assert.equal(response.status, status);
+    assert.ok(((await response.json()) as any).error);
+  }
+});
+
+test("zone transitions preserve offsets, precision and range limits", async () => {
+  const range = "transitions?start=2026-01-01T00:00:00Z&end=2027-01-01T00:00:00Z";
+  const berlin = `/tz/Europe%2FBerlin/${range}`;
+  assert.deepEqual((await json(berlin)).transitions, [
+    { at: "2026-03-29T01:00:00Z", offsetBefore: "+01:00", offsetAfter: "+02:00" },
+    { at: "2026-10-25T01:00:00Z", offsetBefore: "+02:00", offsetAfter: "+01:00" },
+  ]);
+  assert.deepEqual((await json(`/tz/Asia%2FKathmandu/${range}`)).transitions, []);
+  const halfHour = await json(`/tz/Australia%2FLord_Howe/${range}&granularity=day&refine=ms`);
+  assert.deepEqual(halfHour.transitions[0], {
+    at: "2026-04-04T15:00:00.000Z", offsetBefore: "+11:00", offsetAfter: "+10:30",
+  });
+  const tooLarge = await request(berlin + "&granularity=minute");
+  assert.equal(tooLarge.status, 400);
+  assert.equal(((await tooLarge.json()) as any).error, "range_too_large");
+});
+
 test("MCP initialization, dispatch, invalid protocol and origin", async () => {
   const rpc = (body: unknown, headers = {}) =>
     request("/mcp", {

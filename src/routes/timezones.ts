@@ -5,24 +5,6 @@ import { errorResponse, textOrJson } from "../lib/http.ts";
 import { ensureIanaZone, getZoneParts } from "../lib/zone.ts";
 import { parseInputToInstant } from "../lib/convert.ts";
 
-function findTransitionBoundary(
-  zone: string,
-  startMs: number,
-  endMs: number,
-  refine: "s" | "ms",
-): number {
-  const resolution = refine === "ms" ? 1 : 1_000;
-  let lo = startMs;
-  let hi = endMs;
-  const before = getZoneParts({ unixMs: lo, nsRemainder: 0 }, zone).offsetMinutes;
-  while (hi - lo > resolution) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (getZoneParts({ unixMs: mid, nsRemainder: 0 }, zone).offsetMinutes === before) lo = mid;
-    else hi = mid;
-  }
-  return hi;
-}
-
 const MAX_TRANSITION_SCAN_STEPS = 20_000;
 
 export function registerTimezoneRoutes(app: Hono<{ Bindings: Env }>) {
@@ -209,10 +191,8 @@ export function registerTimezoneRoutes(app: Hono<{ Bindings: Env }>) {
 
     const granularity = (c.req.query("granularity") ?? "hour") as "day" | "hour" | "minute";
     const refine = (c.req.query("refine") ?? "s") as "s" | "ms";
-    const step = ({ day: 86_400_000, hour: 3_600_000, minute: 60_000 } as Record<string, number>)[
-      granularity
-    ];
-    if (!step)
+    const steps = { day: 86_400_000, hour: 3_600_000, minute: 60_000 };
+    if (!Object.hasOwn(steps, granularity))
       return errorResponse(
         c,
         400,
@@ -222,7 +202,7 @@ export function registerTimezoneRoutes(app: Hono<{ Bindings: Env }>) {
     if (!["s", "ms"].includes(refine))
       return errorResponse(c, 400, "invalid_refine", "refine must be s or ms.");
 
-    const requestedSteps = Math.ceil((endMs - startMs) / step);
+    const requestedSteps = Math.ceil((endMs - startMs) / steps[granularity]);
     if (requestedSteps > MAX_TRANSITION_SCAN_STEPS)
       return errorResponse(
         c,
@@ -232,25 +212,22 @@ export function registerTimezoneRoutes(app: Hono<{ Bindings: Env }>) {
       );
 
     const transitions: Array<{ at: string; offsetBefore: string; offsetAfter: string }> = [];
-    let cursor = startMs;
-    let before = getZoneParts({ unixMs: cursor, nsRemainder: 0 }, zone).offsetMinutes;
-
-    while (cursor < endMs) {
-      const next = Math.min(endMs, cursor + step);
-      const after = getZoneParts({ unixMs: next, nsRemainder: 0 }, zone).offsetMinutes;
-      if (after !== before) {
-        const boundary = findTransitionBoundary(zone, cursor, next, refine);
+    // Keep the existing range and resolution rules, but skip directly to each offset change.
+    let cursor = Temporal.Instant.fromEpochMilliseconds(startMs).toZonedDateTimeISO(zone);
+    while (true) {
+      const next = cursor.getTimeZoneTransition("next");
+      if (!next || next.epochMilliseconds > endMs) break;
+      const before = Math.round(cursor.offsetNanoseconds / 60_000_000_000);
+      const after = Math.round(next.offsetNanoseconds / 60_000_000_000);
+      if (before !== after) {
         transitions.push({
-          at: formatRfc3339Utc({ unixMs: boundary, nsRemainder: 0 }, refine === "ms" ? 3 : 0),
-          offsetBefore: formatOffset(
-            getZoneParts({ unixMs: Math.max(startMs, boundary - 1000), nsRemainder: 0 }, zone)
-              .offsetMinutes,
+          at: formatRfc3339Utc(
+            { unixMs: next.epochMilliseconds, nsRemainder: 0 },
+            refine === "ms" ? 3 : 0,
           ),
-          offsetAfter: formatOffset(
-            getZoneParts({ unixMs: boundary, nsRemainder: 0 }, zone).offsetMinutes,
-          ),
+          offsetBefore: formatOffset(before),
+          offsetAfter: formatOffset(after),
         });
-        before = after;
       }
       cursor = next;
     }

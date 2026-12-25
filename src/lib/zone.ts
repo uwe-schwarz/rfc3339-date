@@ -2,13 +2,14 @@ import type { Instant } from "../types.ts";
 import { formatOffset, pad2, pad3 } from "./date.ts";
 
 const zoneFormatterCache = new Map<string, Intl.DateTimeFormat>();
-const zoneNameFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const MAX_ZONE_FORMATTERS = 64;
 
 function getFormatter(zone: string): Intl.DateTimeFormat {
   const cached = zoneFormatterCache.get(zone);
   if (cached) return cached;
-  const formatter = new Intl.DateTimeFormat("en-CA", {
+  const formatter = new Intl.DateTimeFormat("en-US", {
     timeZone: zone,
+    timeZoneName: "short",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -17,27 +18,20 @@ function getFormatter(zone: string): Intl.DateTimeFormat {
     second: "2-digit",
     hourCycle: "h23",
   });
+  if (zoneFormatterCache.size >= MAX_ZONE_FORMATTERS) {
+    zoneFormatterCache.delete(zoneFormatterCache.keys().next().value!);
+  }
   zoneFormatterCache.set(zone, formatter);
   return formatter;
 }
 
-function getNameFormatter(zone: string): Intl.DateTimeFormat {
-  const cached = zoneNameFormatterCache.get(zone);
-  if (cached) return cached;
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: zone,
-    timeZoneName: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  zoneNameFormatterCache.set(zone, formatter);
-  return formatter;
+export function ensureIanaZone(zone: string): boolean {
+  return zone.length >= 3 && zone.includes("/") && canFormatZone(zone);
 }
 
-export function ensureIanaZone(zone: string): boolean {
-  if (zone.length < 3 || !zone.includes("/")) return false;
+export function canFormatZone(zone: string): boolean {
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone }).format(new Date());
+    getFormatter(zone);
     return true;
   } catch {
     return false;
@@ -46,9 +40,7 @@ export function ensureIanaZone(zone: string): boolean {
 
 export function getZoneParts(instant: Instant, zone: string) {
   const formatter = getFormatter(zone);
-  const nameFormatter = getNameFormatter(zone);
-
-  const parts = formatter.formatToParts(new Date(instant.unixMs));
+  const parts = formatter.formatToParts(instant.unixMs);
   const map = Object.fromEntries(
     parts.filter((p) => p.type !== "literal").map((p) => [p.type, p.value]),
   );
@@ -64,10 +56,7 @@ export function getZoneParts(instant: Instant, zone: string) {
   const baseMs = Math.floor(instant.unixMs / 1000) * 1000;
   const offsetMinutes = Math.round((asUtcMs - baseMs) / 60_000);
 
-  const abbreviation =
-    nameFormatter.formatToParts(new Date(instant.unixMs)).find((p) => p.type === "timeZoneName")
-      ?.value ?? null;
-
+  const abbreviation = map.timeZoneName ?? null;
   return { year, month, day, hour, minute, second, offsetMinutes, abbreviation };
 }
 

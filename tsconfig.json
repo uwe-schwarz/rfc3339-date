@@ -15,7 +15,7 @@
     "moduleResolution": "Bundler",
     "module": "preserve",
     "noEmit": true,
-    "lib": ["es2024"],
+    "lib": ["es2024", "esnext.temporal"],
     "types": ["@types/node", "node"],
     "allowImportingTsExtensions": true
   },

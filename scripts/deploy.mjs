@@ -4,8 +4,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-function runCommand(command, args) {
-  const result = spawnSync(command, args, { stdio: "inherit" });
+function runCommand(command, args, env) {
+  const result = spawnSync(command, args, { stdio: "inherit", env });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} failed.`);
 }
@@ -21,9 +21,10 @@ export function deploy({ run = runCommand, env = process.env, args = [] } = {}) 
     );
   }
   // Move every dependency to its latest release, including majors; pnpm-workspace.yaml keeps the release-age policy.
-  run("pnpm", ["update", "--latest"]);
-  run("pnpm", ["run", "checks"]);
-  run("pnpm", ["exec", "cf", "deploy", ...args.filter((arg) => arg !== "--")]);
+  const { CLOUDFLARE_API_TOKEN, ...buildEnv } = env;
+  run("pnpm", ["update", "--latest"], buildEnv);
+  run("pnpm", ["run", "checks"], buildEnv);
+  run("pnpm", ["exec", "cf", "deploy", ...args.filter((arg) => arg !== "--")], env);
 }
 
 // cf does not read .env.local; fall back to the private fleet automation token.

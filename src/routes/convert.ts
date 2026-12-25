@@ -1,9 +1,9 @@
 import type { Hono } from "hono";
-import type { ConversionResult, Encoding, ValidationProfile } from "../types.ts";
+import { OUTPUT_ENCODINGS, type ConversionResult, type Encoding, type ValidationProfile } from "../types.ts";
 import { parseInputToInstant, toOutput } from "../lib/convert.ts";
 import { formatRfc3339Utc } from "../lib/date.ts";
 import { errorResponse, getPrecision, textOrJson } from "../lib/http.ts";
-import { ensureIanaZone } from "../lib/zone.ts";
+import { canFormatZone, ensureIanaZone } from "../lib/zone.ts";
 import { validateValue } from "../lib/validation.ts";
 
 export function registerConvertRoutes(app: Hono<{ Bindings: Env }>) {
@@ -14,6 +14,8 @@ export function registerConvertRoutes(app: Hono<{ Bindings: Env }>) {
 
     const profile = (c.req.query("profile") ?? "rfc3339") as ValidationProfile;
     const out = (c.req.query("out") ?? "rfc3339") as Exclude<Encoding, "auto">;
+    if (!OUTPUT_ENCODINGS.includes(out))
+      return errorResponse(c, 400, "invalid_output", "Unsupported output encoding.");
     const precisionResult = getPrecision(c.req.query("precision"), c.req.query("format"));
     if ("error" in precisionResult) {
       return errorResponse(c, 400, precisionResult.error, precisionResult.message);
@@ -61,6 +63,8 @@ export function registerConvertRoutes(app: Hono<{ Bindings: Env }>) {
 
     const input = (c.req.query("in") ?? "auto") as Encoding;
     const out = (c.req.query("out") ?? "rfc3339") as Exclude<Encoding, "auto">;
+    if (!OUTPUT_ENCODINGS.includes(out))
+      return errorResponse(c, 400, "invalid_output", "Unsupported output encoding.");
     const precisionResult = getPrecision(c.req.query("precision"), c.req.query("format"));
     if ("error" in precisionResult) {
       return errorResponse(c, 400, precisionResult.error, precisionResult.message);
@@ -112,6 +116,8 @@ export function registerConvertRoutes(app: Hono<{ Bindings: Env }>) {
       return errorResponse(c, 400, "missing_value", "Query parameter `value` is required.");
     const input = (c.req.query("in") ?? "auto") as Encoding;
     const out = (c.req.query("out") ?? "rfc3339") as Exclude<Encoding, "auto">;
+    if (!OUTPUT_ENCODINGS.includes(out))
+      return errorResponse(c, 400, "invalid_output", "Unsupported output encoding.");
     const mode = c.req.query("mode") ?? "nearest";
     const unit = c.req.query("unit") ?? "ms";
     const precisionResult = getPrecision(c.req.query("precision"), c.req.query("format"));
@@ -120,6 +126,8 @@ export function registerConvertRoutes(app: Hono<{ Bindings: Env }>) {
     }
     const precision = precisionResult.precision;
     const tz = c.req.query("tz") ?? null;
+    if (tz && out === "rfc3339" && !canFormatZone(tz))
+      return errorResponse(c, 404, "zone_not_found", `Unknown IANA time zone '${tz}'.`);
 
     const parsed = parseInputToInstant(value, input, "latest");
     if (!("instant" in parsed)) return errorResponse(c, 400, parsed.error, parsed.message);
