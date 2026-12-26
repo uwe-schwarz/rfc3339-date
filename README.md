@@ -59,9 +59,8 @@ automation token in `~/private/vps/cloudflare/automation-api-token` (Workers
 Scripts edit access) and otherwise falls back to the `cf auth` login.
 
 Dependency changes stay in the local `package.json` and lockfile for normal Git
-review; the deploy script never commits or pushes. No scheduled dependency
-upgrades are needed. Obsolete security overrides have been removed in favor of upstream
-resolution.
+review; the deploy script never commits or pushes. Dependabot opens weekly
+pull requests for npm and GitHub Actions updates with a one-day cooldown.
 
 Deploy from the owning local host. GitHub Actions only checks the committed
 lockfile; it does not update dependencies, publish documentation or deploy.
