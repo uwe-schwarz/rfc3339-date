@@ -18,7 +18,7 @@
     "scalar:preview": "node scripts/scalar.mjs project preview scalar.config.json --no-open"
   },
   "dependencies": {
-    "hono": "^5.0.5"
+    "hono": "^5.0.6"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
